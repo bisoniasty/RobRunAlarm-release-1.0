@@ -1,0 +1,7 @@
+config.json
+ntfy_debug.log
+debug_roi.png
+__pycache__/
+build/
+dist/
+backup/
