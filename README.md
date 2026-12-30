@@ -53,5 +53,3 @@ This project is licensed under the [MIT License](LICENSE). You may use, modify, 
 ## Reporting a concern
 
 If you believe a release is unsafe or behaves differently from this description, open a GitHub issue with the release version, detection details, and (if possible) a hash or antivirus report. Do not post your `config.json`, ntfy topic, or screenshots containing private information.
-
-> This project is licensed under the [MIT License](LICENSE).
