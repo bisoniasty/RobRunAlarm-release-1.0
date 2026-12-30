@@ -39,7 +39,7 @@ The executable is created at `dist/RobRunAlarm.exe`. GitHub Actions also builds 
 - `RobRunAlarm.spec` — the single PyInstaller build configuration.
 - `requirements.txt` — pinned Python dependencies.
 
-This repository currently has no `LICENSE` file. Public visibility alone does not grant permission to reuse or redistribute the code; a license must be selected by the maintainer.
+This project is licensed under the [MIT License](LICENSE). You may use, modify, distribute, sublicense, and sell copies of the project, provided the copyright and permission notice are included. The software is provided without warranty. Third-party dependencies retain their own licenses.
 
 ## Reporting a concern
 
