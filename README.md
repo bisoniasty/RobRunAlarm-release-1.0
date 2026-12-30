@@ -1,5 +1,14 @@
 # RobRunAlarm
 
+
+> **Disclaimer:** This is an unofficial, fan-made open-source project and is not affiliated with, endorsed by, or connected to Kefir or the developers of **ROB RUN**.
+>
+> This tool uses Optical Character Recognition (OCR) to read visual information from the screen and does **not** modify game files, inject code, read/write process memory, or intercept network traffic.
+>
+> However, third-party automation and monitoring tools may still violate the game's Terms and Conditions (including rules regarding unauthorized software, scripts, or gaining an unfair advantage) and **could result in account penalties, including temporary or permanent bans (up to 5 years per Kefir's rules)**.
+>
+> This software is provided **"as is"** for educational and experimental purposes only. **Use it at your own risk.** The author takes no responsibility for any account suspensions, lost progress, or other consequences resulting from the use of this tool.
+
 RobRunAlarm is a Windows desktop utility that watches the visible Rob Run game window for the in-game base-raid banner and sends repeated alerts to an ntfy topic while the banner remains active. It is an unofficial community project and is not affiliated with the game developer.
 
 ## What the app does
@@ -44,3 +53,4 @@ This project is licensed under the [MIT License](LICENSE). You may use, modify, 
 ## Reporting a concern
 
 If you believe a release is unsafe or behaves differently from this description, open a GitHub issue with the release version, detection details, and (if possible) a hash or antivirus report. Do not post your `config.json`, ntfy topic, or screenshots containing private information.
+
