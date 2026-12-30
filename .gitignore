@@ -1,7 +1,21 @@
+# Per-user settings and notification topic
 config.json
+config.*.json
+
+# Runtime logs and screenshots
 ntfy_debug.log
 debug_roi.png
+
+# Python and build output
 __pycache__/
+*.py[cod]
+.venv/
+venv/
 build/
 dist/
+*.spec.bak
+
+# Local development files
+.env
+.env.*
 backup/

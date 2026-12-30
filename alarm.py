@@ -7,11 +7,12 @@ import sys
 import threading
 import time
 import tkinter as tk
+import tkinter.font as tkfont
 from tkinter import messagebox, scrolledtext, ttk
 import urllib.request
 import mss
 import numpy as np
-from PIL import Image, ImageTk
+from PIL import Image, ImageDraw, ImageTk
 from alert_text import RaidTextRecognizer
 from translations import LANGUAGE_CODES, LANGUAGE_NAMES, TEXT as TRANSLATIONS, translate
 
@@ -325,6 +326,82 @@ def analyze_red_bar(frame):
     return px, ratio
 
 
+class RoundedButton(tk.Canvas):
+    """A compact, antialiased rounded button drawn with Pillow on a Tk canvas."""
+
+    def __init__(self, parent, text, command, *, bg, color="#ffffff", hover="#2b4057", pressed="#18293a", min_width=0, height=42, font=("Segoe UI", 9, "bold"), translation_key=None):
+        super().__init__(parent, height=height, bg=parent.cget("bg"), bd=0, highlightthickness=0, cursor="hand2", takefocus=True)
+        self.command = command
+        self.base_color = bg
+        self.text_color = color
+        self.hover_color = hover
+        self.pressed_color = pressed
+        self.height = height
+        self.font = tkfont.Font(self, font=font)
+        self.translation_key = translation_key
+        self._text = text
+        self._state = "normal"
+        self._image = None
+        self._shape = None
+        self._label = None
+        self.configure(width=max(min_width, self.font.measure(text) + 32))
+        self._draw()
+        self.bind("<Enter>", self._on_enter)
+        self.bind("<Leave>", self._on_leave)
+        self.bind("<ButtonPress-1>", self._on_press)
+        self.bind("<ButtonRelease-1>", self._on_release)
+        self.bind("<Return>", self._on_key)
+        self.bind("<space>", self._on_key)
+
+    def set_text(self, text, translation_key=None):
+        self._text = text
+        if translation_key is not None:
+            self.translation_key = translation_key
+        self.configure(width=max(int(self.cget("width")), self.font.measure(text) + 32))
+        self._draw()
+
+    def _draw(self):
+        width = max(1, int(self.cget("width")))
+        height = self.height
+        color = self.pressed_color if self._state == "pressed" else (self.hover_color if self._state == "hover" else self.base_color)
+        scale = 3
+        image = Image.new("RGBA", (width * scale, height * scale), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(image)
+        draw.rounded_rectangle((1, 1, width * scale - 2, height * scale - 2), radius=9 * scale, fill=color)
+        image = image.resize((width, height), Image.Resampling.LANCZOS)
+        self._image = ImageTk.PhotoImage(image)
+        if self._shape is None:
+            self._shape = self.create_image(0, 0, anchor="nw", image=self._image)
+            self._label = self.create_text(width / 2, height / 2, text=self._text, fill=self.text_color, font=self.font)
+        else:
+            self.itemconfigure(self._shape, image=self._image)
+            self.coords(self._label, width / 2, height / 2)
+            self.itemconfigure(self._label, text=self._text)
+
+    def _on_enter(self, _event=None):
+        self._state = "hover"
+        self._draw()
+
+    def _on_leave(self, _event=None):
+        self._state = "normal"
+        self._draw()
+
+    def _on_press(self, _event=None):
+        self._state = "pressed"
+        self._draw()
+
+    def _on_release(self, event=None):
+        inside = event is not None and 0 <= event.x <= int(self.cget("width")) and 0 <= event.y <= self.height
+        self._state = "hover" if inside else "normal"
+        self._draw()
+        if inside:
+            self.command()
+
+    def _on_key(self, _event=None):
+        self.command()
+        return "break"
+
+
 class AlarmApp:
     def __init__(self, root):
         self.root = root
@@ -373,6 +450,8 @@ class AlarmApp:
 
     def _apply_language(self, *_):
         def walk(widget):
+            if isinstance(widget, RoundedButton) and widget.translation_key:
+                widget.set_text(self._tr(widget.translation_key), widget.translation_key)
             try:
                 text = widget.cget("text")
                 translated = self._translate_existing_text(text)
@@ -414,7 +493,8 @@ class AlarmApp:
             style.theme_use("clam")
         except tk.TclError:
             pass
-        style.configure("TCombobox", fieldbackground=field, background=panel, foreground=fg, arrowcolor=fg)
+        style.configure("TCombobox", fieldbackground=field, background=panel, foreground=fg, arrowcolor=fg, bordercolor="#2a3b4e", lightcolor="#2a3b4e", darkcolor="#2a3b4e", padding=4)
+        style.map("TCombobox", fieldbackground=[("readonly", field), ("!disabled", field)], foreground=[("readonly", fg), ("!disabled", fg)], selectbackground=[("readonly", field)], selectforeground=[("readonly", fg)], background=[("readonly", panel)])
 
         header = tk.Frame(self.root, bg=bg, padx=22, pady=18)
         header.pack(fill="x")
@@ -503,15 +583,20 @@ class AlarmApp:
         options_row = tk.Frame(options, bg=panel)
         options_row.pack(fill="x", pady=(2, 0))
         for text, variable in (("Uruchamiaj z Windowsem", self.autostart_var), ("Blokuj uśpienie podczas monitoringu", self.prevent_sleep_var), ("Zawsze na wierzchu", self.topmost_var)):
-            tk.Checkbutton(options_row, text=text, variable=variable, bg=panel, fg=fg, selectcolor=field, activebackground=panel, activeforeground=fg).pack(side="left", padx=(0, 14))
+            tk.Checkbutton(
+                options_row, text=text, variable=variable, bg=panel, fg="#f2f6fb",
+                selectcolor="#2b4057", activebackground=panel, activeforeground="#ffffff",
+                highlightthickness=0, borderwidth=0, relief="flat", padx=5, pady=4,
+                font=("Segoe UI", 9),
+            ).pack(side="left", padx=(0, 14))
         self.topmost_var.trace_add("write", lambda *_: self._apply_topmost())
 
         actions = tk.Frame(body, bg=bg)
         actions.pack(fill="x", pady=(1, 8))
-        self.start_btn = tk.Button(actions, text="URUCHOM MONITORING", command=self.on_toggle, bg="#1976d2", fg="#ffffff", activebackground="#2688e0", activeforeground="#ffffff", relief="flat", font=("Segoe UI", 10, "bold"), padx=16, pady=9)
+        self.start_btn = RoundedButton(actions, text=self._tr("start"), command=self.on_toggle, bg="#1976d2", hover="#2688e0", pressed="#145ca4", min_width=170, height=46, font=("Segoe UI", 10, "bold"), translation_key="start")
         self.start_btn.pack(side="left", padx=(0, 8))
-        for text, command in (("Test ntfy", self.on_test_ping), ("Kalibruj ROI", self.on_calibrate_roi), ("Zrzut ROI (F8)", self.on_snap_roi), ("Zapisz", self.on_save), ("Wyczyść dziennik", self.on_clear)):
-            tk.Button(actions, text=text, command=command, bg="#1a2735", fg=fg, activebackground="#26394d", activeforeground=fg, relief="flat", padx=10, pady=8).pack(side="left", padx=(0, 5))
+        for key, command in (("test", self.on_test_ping), ("calibrate", self.on_calibrate_roi), ("snapshot", self.on_snap_roi), ("save", self.on_save), ("clear", self.on_clear)):
+            RoundedButton(actions, text=self._tr(key), command=command, bg="#1a2735", hover="#2b4057", pressed="#132131", min_width=70, height=42, font=("Segoe UI", 9), translation_key=key).pack(side="left", padx=(0, 7))
 
         telemetry = tk.Frame(body, bg=panel, padx=12, pady=8, highlightthickness=1, highlightbackground="#223142")
         telemetry.pack(fill="x", pady=(0, 8))
@@ -600,7 +685,7 @@ class AlarmApp:
                     "MONITORING": "status_monitor", "BŁĄD": "status_error",
                 }.get(label)
                 self.status_lbl.configure(text=self._tr(status_key) if status_key else label, fg=color, bg="#142c22" if color == "#42d392" else ("#321b20" if color == "#ff5d70" else "#2a2114"))
-                self.start_btn.configure(text=self._tr("start" if label in ("STOP", "BŁĄD") else "stop"))
+                self.start_btn.set_text(self._tr("start" if label in ("STOP", "BŁĄD") else "stop"), "start" if label in ("STOP", "BŁĄD") else "stop")
                 if health:
                     self.health_lbl.configure(text=self._translate_existing_text(health), fg=health_color)
             elif state[0] == "network":
@@ -779,7 +864,7 @@ class AlarmApp:
         canvas.bind("<Button-1>", on_down)
         canvas.bind("<B1-Motion>", on_move)
         canvas.bind("<ButtonRelease-1>", on_up)
-        tk.Button(win, text=self._tr("calibrate_done"), command=win.destroy, bg="#1976d2", fg="#ffffff", relief="flat", padx=14, pady=7).pack(anchor="e", padx=12, pady=(4, 12))
+        RoundedButton(win, text=self._tr("calibrate_done"), command=win.destroy, bg="#1976d2", hover="#2688e0", pressed="#145ca4", min_width=150, height=42, translation_key="calibrate_done").pack(anchor="e", padx=12, pady=(4, 12))
 
     def _set_autostart(self, enabled):
         import winreg
@@ -858,7 +943,7 @@ class AlarmApp:
     def on_toggle(self):
         if self.worker and self.worker.is_alive():
             self.stop_ev.set()
-            self.start_btn.configure(text=self._tr("start"))
+            self.start_btn.set_text(self._tr("start"), "start")
             self._set_status("ZATRZYMYWANIE", "#f5bb55", "Zatrzymywanie monitoringu")
             return
         cfg = self._collect()
@@ -872,7 +957,7 @@ class AlarmApp:
         except Exception as e:
             self.log(f"Problem z konfiguracją: {e}")
         self.stop_ev.clear()
-        self.start_btn.configure(text=self._tr("stop"))
+        self.start_btn.set_text(self._tr("stop"), "stop")
         self._set_status("URUCHAMIANIE", "#42d392", "Czekam na okno gry")
         snap = json.loads(json.dumps({k: v for k, v in cfg.items() if not str(k).startswith("_")}))
         self.worker = threading.Thread(target=self._loop, args=(snap,), daemon=True)
@@ -973,7 +1058,7 @@ class AlarmApp:
                     if active and _RAID_DETECTOR is not None and _RAID_DETECTOR.has_pending_alert():
                         self._set_status("RAID", "#ff5d70", "Komunikat potwierdzony — wysyłam ntfy", "#ff5d70")
                         if now_mono >= retry_at and sent_count < int(cfg.get("max_burst", 999999)):
-                            ok, result = self._dispatch_alert(cfg, f"RAID #{sent_count + 1}! px={px} ratio={ratio:.3f}")
+                            ok, result = self._dispatch_alert(cfg, "YOUR BASE IS BEING RAIDED \U0001f6a8\U0001f6a8\U0001f6a8")
                             if ok:
                                 sent_count += 1
                                 self.pings += 1
